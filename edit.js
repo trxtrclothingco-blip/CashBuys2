@@ -4,7 +4,7 @@ import { getFirestore, collection, doc, getDoc, getDocs, runTransaction, writeBa
 
 const auth = getAuth(getApp()), db = getFirestore(getApp());
 const list = document.getElementById("list");
-const FIELDS = { name: "Name", phone: "Phone", email: "Email", address: "Address", item: "Item", loan: "Loan £", interest: "Interest £", start: "Date taken", due: "Due date", status: "Status" };
+const FIELDS = { name: "Name", phone: "Phone", email: "Email", address: "Address", item: "Item", loan: "Loan £", interest: "Interest £", start: "Date taken", due: "Due date", location: "Storage location", status: "Status" };
 const MONEY = ["loan", "interest"];
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const show = (k, v) => MONEY.includes(k) ? "£" + (v / 100).toFixed(2) : v || "(blank)";
@@ -51,7 +51,7 @@ async function edit(ticket) {
   const input = k => k === "status"
     ? `<select name="status">${["open", "redeemed", "stock", "sold"].map(s => `<option ${s === old.status ? "selected" : ""}>${s}</option>`).join("")}</select>`
     : `<input name="${k}" type="${MONEY.includes(k) ? "number" : k === "start" || k === "due" ? "date" : "text"}" step="0.01" min="0"
-        value="${esc(MONEY.includes(k) ? (old[k] / 100).toFixed(2) : old[k])}" ${k === "email" || k === "address" ? "" : "required"}>`;
+        value="${esc(MONEY.includes(k) ? (old[k] / 100).toFixed(2) : old[k])}" ${["email", "address", "location"].includes(k) ? "" : "required"}>`;
   const last = old.payments.at(-1);
   open(`<form><h3>Edit buyback ${old.no ? "CB#" + old.no : ticket.slice(0, 6)}</h3>
     ${Object.keys(FIELDS).map(k => `<label>${FIELDS[k]} ${input(k)}</label>`).join("")}
