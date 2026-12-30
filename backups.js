@@ -8,7 +8,7 @@ const app = document.getElementById("app");
 const panel = document.createElement("details");
 panel.className = "panel";
 panel.hidden = true;
-panel.innerHTML = `<summary>Backups</summary><p><button id="backupNow">Back up now</button></p><div></div>`;
+panel.innerHTML = `<summary>Backups</summary><p><button id="backupNow">Back up now</button></p><label><input type="checkbox" id="autoHere" style="width:auto;min-height:0"> Download the daily backup to this computer</label><div></div>`;
 app.append(panel);
 
 // Layout: most used first, grouped under plain headings
@@ -87,6 +87,11 @@ function download(day) {
   a.click();
 }
 
+// Off unless switched on in this browser
+const autoHere = panel.querySelector("#autoHere");
+autoHere.checked = localStorage.getItem("autoHere") === "yes";
+autoHere.onchange = () => localStorage.setItem("autoHere", autoHere.checked ? "yes" : "no");
+
 panel.onclick = e => {
   if (e.target.id === "backupNow") backup(true);
   if (e.target.dataset.day) download(e.target.dataset.day);
@@ -106,7 +111,7 @@ onAuthStateChanged(auth, async user => {
   const daily = async () => {
     await backup(false);
     const today = new Date().toLocaleDateString("en-CA");
-    if (!matchMedia("(pointer: fine)").matches || localStorage.getItem("downloaded") === today) return;
+    if (localStorage.getItem("autoHere") !== "yes" || !matchMedia("(pointer: fine)").matches || localStorage.getItem("downloaded") === today) return;
     const latest = saved.map(b => b.date).sort().at(-1);
     if (!latest) return;
     download(latest);
