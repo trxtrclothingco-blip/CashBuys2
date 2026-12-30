@@ -15,6 +15,7 @@ const CUST_TABS = {
 };
 let ctab = sessionStorage.getItem("ctab") || "Open";
 const stamp = r => r.created?.toDate ? `<p><small>Added ${r.created.toDate().toLocaleString("en-GB", { dateStyle: "short", timeStyle: "short" })}</small></p>` : "";
+const where = r => r.location ? `<p class="where">📍 ${esc(r.location)}</p>` : "";
 const ref = r => r.no ? "CB#" + r.no : r.id.slice(0, 6);
 // Save a record with the next ticket number
 const create = data => {
@@ -74,7 +75,7 @@ add.onsubmit = async e => {
       name: add.name.value.trim(), phone: add.phone.value.trim(), item: add.item.value.trim(),
       email: add.email.value.trim(), address: add.address.value.trim(),
       loan, interest, start: add.start.value, due: addDays(add.start.value, TERM),
-      status: "open", payments: [], created: serverTimestamp()
+      location: add.location.value.trim(), status: "open", payments: [], created: serverTimestamp()
     });
     document.dispatchEvent(new CustomEvent("buyback-created", { detail: made }));
     add.reset(); add.start.value = today(); $("preview").textContent = "";
@@ -121,10 +122,10 @@ const TABS = {
 function render() {
   const open = rows.filter(TABS.Open);
   $("totals").textContent = `${open.length} open, ${money(open.reduce((s, r) => s + r.loan, 0))} out on loan`;
-  $("tabs").innerHTML = [...Object.keys(TABS), "Customers"].map(k =>
+  $("tabs").innerHTML = ["Open", "Due soon", "Overdue", "Customers", "Stock", "Redeemed", "Sold"].map(k =>
     `<button class="${k === tab ? "on" : ""}" data-tab="${k}">${k} (${TABS[k] ? rows.filter(TABS[k]).length : new Set(rows.filter(r => !r.manual).map(key)).size})</button>`).join("");
   const q = $("search").value.toLowerCase();
-  const match = r => `${r.name} ${r.phone} ${r.email || ""} ${r.address || ""} ${r.item} ${ref(r)}`.toLowerCase().includes(q);
+  const match = r => `${r.name} ${r.phone} ${r.email || ""} ${r.address || ""} ${r.item} ${ref(r)} ${r.location || ""}`.toLowerCase().includes(q);
   if (auth.currentUser) {
     sessionStorage.setItem("tab", tab);
     cust === null ? sessionStorage.removeItem("cust") : sessionStorage.setItem("cust", cust);
@@ -234,7 +235,7 @@ async function removeItem(id) {
 function card(r) {
   if (r.manual) return `<li data-id="${r.id}" data-ref="${ref(r)}">
       <p><b>${esc(r.item)}</b> (ticket ${ref(r)})</p>
-      ${stamp(r)}
+      ${stamp(r)}${where(r)}
       <p>Shop stock. Cost ${money(r.loan)}, added ${nice(r.start)}. ${r.status === "sold" ? "Sold" : "In stock"}</p>
       ${r.status === "stock" ? `<button data-act="sell" data-id="${r.id}">Mark sold</button>` : ""}
     </li>`;
@@ -246,7 +247,7 @@ function card(r) {
     return `<li class="${cls}" data-id="${r.id}" data-ref="${ref(r)}">
       <p><button data-cust="${esc(key(r))}">${esc(r.name)}</button>, <a href="tel:${esc(r.phone)}">${esc(r.phone)}</a></p>
       <p>${esc(r.item)} (ticket ${ref(r)})</p>
-      ${stamp(r)}
+      ${stamp(r)}${where(r)}
       <p>Loan ${money(r.loan)}, interest ${money(r.interest)}, repayable <b>${money(r.loan + r.interest)}</b></p>
       <p>Taken ${nice(r.start)}, due ${nice(r.due)}. <span class="status">${status}</span></p>
       ${paid.length ? `<p>Extended ${paid.length} time(s), ${money(paid.reduce((s, p) => s + p.amount, 0))} interest paid</p>` : ""}
@@ -296,7 +297,7 @@ $("addStock").onsubmit = async e => {
     for (let i = 0; i < Number(f.qty.value); i++) await create({
       manual: true, name: "Shop stock", phone: "-", email: "", address: "", item: f.item.value.trim(),
       loan: Math.round(f.cost.value * 100), interest: 0, start: today(), due: today(),
-      status: "stock", payments: [], created: serverTimestamp()
+      location: f.location.value.trim(), status: "stock", payments: [], created: serverTimestamp()
     });
     f.reset();
     f.closest("details").open = false;
@@ -318,3 +319,9 @@ $("list").addEventListener("click", e => {
   if (more) addMore(more);
   if (remove) removeItem(remove);
 });
+
+// Storage location boxes, with the shop's places as suggestions
+const PLACES = ["Safe", "Bay 1", "Phone box 1", "Phone box 2", "Back wall", "Upstairs", "Under 4"];
+document.body.insertAdjacentHTML("beforeend", `<datalist id="places">${PLACES.map(p => `<option value="${p}">`).join("")}</datalist>`);
+for (const form of [$("add"), $("addStock")])
+  form.item.closest("label").insertAdjacentHTML("afterend", `<label>Storage location (optional) <input name="location" list="places" placeholder="e.g. Safe, Bay 1, Phone box 1"></label>`);
