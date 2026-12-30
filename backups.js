@@ -31,15 +31,15 @@ const group = (title, items) => {
 const tabs = document.getElementById("tabs"), records = take("Buybacks", "Tap a tab above, then act on a record");
 const addBuyback = take("Add buyback", "A customer is leaving an item");
 addBuyback?.classList.add("primary");
-work.append(...[addBuyback, document.getElementById("search"), tabs, records, take("Add stock", "Items you own that are for sale"), take("Sales contract", "Buying outright, no buy back")].filter(Boolean));
+work.append(...[addBuyback, document.getElementById("search"), tabs, records || document.getElementById("list"), take("Add stock", "Items you own that are for sale"), take("Sales contract", "Buying outright, no buy back")].filter(Boolean));
 side.append(
   group("Today", [take("Daily call list", "Who to ring or message"), take("Today's", "Money out and in"), take("Cash up", "Check the till")]),
   group("Tools", [take("Offer calculator", "What to lend"), take("Loan agreements", "Find and reprint")]),
   group("Owner", [take("Analytics", "Earnings and graphs"), take("Staff", "Logins and details"), take("Excel", "Import old sheets"), take("Backups", "Daily copies")]));
 side.children[1].append(...app.querySelectorAll(":scope > details")); // anything else
 totals.after(banner, layout);
-tabs.addEventListener("click", () => records.open = true);
-if (matchMedia("(min-width: 900px)").matches) records.open = true;
+tabs.addEventListener("click", () => { if (records) records.open = true; });
+if (matchMedia("(min-width: 900px)").matches && records) records.open = true;
 
 let saved = [], busy = false;
 const load = async () => (await getDocs(collection(db, "backups"))).docs.map(d => ({ ref: d.ref, ...d.data() }));
@@ -102,8 +102,18 @@ onAuthStateChanged(auth, async user => {
   const me = await getDoc(doc(db, "staff", user.uid)).catch(() => null);
   if (auth.currentUser !== user || me?.data()?.role !== "owner") return;
   panel.hidden = false;
-  backup(false);
-  timer = setInterval(() => backup(false), 36e5);
+  // On a computer, also save today's copy to Downloads once a day
+  const daily = async () => {
+    await backup(false);
+    const today = new Date().toLocaleDateString("en-CA");
+    if (!matchMedia("(pointer: fine)").matches || localStorage.getItem("downloaded") === today) return;
+    const latest = saved.map(b => b.date).sort().at(-1);
+    if (!latest) return;
+    download(latest);
+    localStorage.setItem("downloaded", today);
+  };
+  daily();
+  timer = setInterval(daily, 36e5);
 });
 
 // Keep the same sections open and the same place on screen after a refresh
