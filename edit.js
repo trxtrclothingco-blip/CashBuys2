@@ -1,6 +1,6 @@
 import { getApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getFirestore, collection, doc, getDoc, getDocs, runTransaction, writeBatch, serverTimestamp, query, orderBy } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getFirestore, collection, doc, getDoc, getDocs, setDoc, runTransaction, writeBatch, serverTimestamp, query, orderBy } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const auth = getAuth(getApp()), db = getFirestore(getApp());
 const list = document.getElementById("list");
@@ -113,12 +113,21 @@ async function editCustomer(k) {
     .filter(d => !d.data().manual && d.data().phone.replace(/\D/g, "") === k);
   const c = mine[0].data();
   open(`<form><h3>Edit ${esc(c.name)}</h3>
+    <label>Name <input name="name" required value="${esc(c.name)}"></label>
+    <label>Phone <input name="phone" type="tel" required value="${esc(c.phone)}"></label>
     <label>Address <input name="address" value="${esc(c.address)}"></label>
     <label>Email <input name="email" type="email" value="${esc(c.email)}"></label>
     <button class="main">Save details</button></form>`);
   box.querySelector("form").onsubmit = async e => {
     e.preventDefault();
-    const changes = { address: e.target.elements.address.value.trim(), email: e.target.elements.email.value.trim() };
+    const f = e.target.elements;
+    const changes = { name: f.namedItem("name").value.trim(), phone: f.phone.value.trim(), address: f.address.value.trim(), email: f.email.value.trim() };
+    const next = changes.phone.replace(/\D/g, "");
+    if (!changes.name || !next) return alert("A name and phone number are needed.");
+    if (next !== k) {
+      const clash = (await getDocs(collection(db, "buybacks"))).docs.find(d => !d.data().manual && d.data().phone.replace(/\D/g, "") === next);
+      if (clash && !confirm(`That number belongs to ${clash.data().name}. Merge the two customers?`)) return;
+    }
     const batch = writeBatch(db);
     for (const d of mine) {
       const before = d.data(), log = doc(collection(d.ref, "history"));
@@ -126,8 +135,19 @@ async function editCustomer(k) {
       batch.set(log, { before, after: { ...before, ...changes, lastEdit: log.id }, by: auth.currentUser.uid,
         byName: me.name || auth.currentUser.email, reason: "Customer details updated", at: serverTimestamp() });
     }
-    try { await batch.commit(); box.close(); }
-    catch (err) { alert("Not saved: " + (err.code || err.message)); }
+    try { await batch.commit(); }
+    catch (err) { return alert("Not saved: " + (err.code || err.message)); }
+    box.close();
+    if (next === k) return;
+    // Notes and ID are filed under the phone number, so copy them to the new one
+    for (const kind of ["notes", "customerids"]) {
+      try {
+        const old = await getDoc(doc(db, kind, k));
+        if (old.data?.() && !(await getDoc(doc(db, kind, next))).data?.()) await setDoc(doc(db, kind, next), old.data());
+      } catch { alert("Details saved, but check this customer's note and ID record."); }
+    }
+    sessionStorage.setItem("cust", next);
+    location.reload();
   };
 }
 
