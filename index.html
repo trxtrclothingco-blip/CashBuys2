@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cash Buys buybacks</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><img src="logo.jpeg" alt="Cash Buys logo" width="96" height="96" style="border-radius:50%"><button id="out" hidden>Sign out</button></header>
+
+<form id="login" class="panel" hidden>
+  <label>Email <input name="email" type="email" required></label>
+  <label>Password <input name="password" type="password" required></label>
+  <button class="main">Sign in</button>
+</form>
+
+<main id="app" hidden>
+  <p id="totals"></p>
+  <details class="panel"><summary>Add buyback</summary>
+    <form id="add">
+      <label>Customer name <input name="name" required></label>
+      <label>Phone <input name="phone" type="tel" required></label>
+      <label>Email <input name="email" type="email"></label>
+      <label>Address <input name="address"></label>
+      <label>Item (include serial or IMEI) <input name="item" required></label>
+      <label>Loan amount £ <input name="loan" type="number" min="1" step="0.01" required></label>
+      <label>Interest % per 28 days <input name="rate" type="number" min="0" step="0.1" value="30" required></label>
+      <label>Date taken <input name="start" type="date" required></label>
+      <p id="preview"></p>
+      <button class="main">Save buyback</button>
+    </form>
+  </details>
+  <input id="search" type="search" placeholder="Search name, phone, email, address or item">
+  <nav id="tabs"></nav>
+  <ul id="list"></ul>
+</main>
+<script type="module" src="app.js"></script>
+<script type="module" src="staff.js"></script>
+<script type="module" src="edit.js"></script>
+<script type="module" src="analytics.js"></script>
+<script type="module" src="tools.js"></script>
+<script type="module" src="plus.js"></script>
+<script type="module" src="backups.js"></script>
+</body>
+</html>
