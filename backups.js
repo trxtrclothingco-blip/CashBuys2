@@ -11,19 +11,35 @@ panel.hidden = true;
 panel.innerHTML = `<summary>Backups</summary><p><button id="backupNow">Back up now</button></p><div></div>`;
 app.append(panel);
 
-// Layout: daily work on the left, reports and admin on the right
-const work = document.createElement("div"), admin = document.createElement("div"), layout = document.createElement("div");
+// Layout: most used first, grouped under plain headings
+const totals = document.getElementById("totals"), banner = totals.nextElementSibling;
+const layout = document.createElement("div"), work = document.createElement("div"), side = document.createElement("div");
 layout.className = "layout";
-layout.append(work, admin);
-const totals = document.getElementById("totals");
-const banner = totals.nextElementSibling;
-const find = text => [...app.querySelectorAll(":scope > details")].find(d => d.querySelector("summary").textContent.startsWith(text));
-const tabs = document.getElementById("tabs");
-work.append(...[document.getElementById("search"), tabs, document.getElementById("buybacks"), find("Add buyback"), find("Add stock")].filter(Boolean));
-tabs.addEventListener("click", () => document.getElementById("buybacks").open = true);
-admin.append(...app.querySelectorAll(":scope > details"));
+layout.append(work, side);
+const all = [...app.querySelectorAll(":scope > details")];
+const take = (title, help) => {
+  const d = all.find(x => x.querySelector("summary").textContent.startsWith(title));
+  if (d && help) d.querySelector("summary").dataset.help = help;
+  return d;
+};
+const group = (title, items) => {
+  const g = document.createElement("section");
+  g.innerHTML = `<h2>${title}</h2>`;
+  g.append(...items.filter(Boolean));
+  return g;
+};
+const tabs = document.getElementById("tabs"), records = take("Buybacks", "Tap a tab above, then act on a record");
+const addBuyback = take("Add buyback", "A customer is leaving an item");
+addBuyback?.classList.add("primary");
+work.append(...[addBuyback, document.getElementById("search"), tabs, records, take("Add stock", "Items you own that are for sale"), take("Sales contract", "Buying outright, no buy back")].filter(Boolean));
+side.append(
+  group("Today", [take("Daily call list", "Who to ring or message"), take("Today's", "Money out and in"), take("Cash up", "Check the till")]),
+  group("Tools", [take("Offer calculator", "What to lend"), take("Loan agreements", "Find and reprint")]),
+  group("Owner", [take("Analytics", "Earnings and graphs"), take("Staff", "Logins and details"), take("Excel", "Import old sheets"), take("Backups", "Daily copies")]));
+side.children[1].append(...app.querySelectorAll(":scope > details")); // anything else
 totals.after(banner, layout);
-if (matchMedia("(min-width: 900px)").matches) document.getElementById("buybacks").open = true;
+tabs.addEventListener("click", () => records.open = true);
+if (matchMedia("(min-width: 900px)").matches) records.open = true;
 
 let saved = [], busy = false;
 const load = async () => (await getDocs(collection(db, "backups"))).docs.map(d => ({ ref: d.ref, ...d.data() }));
@@ -101,15 +117,3 @@ const place = Number(sessionStorage.getItem("scroll") || 0);
 addEventListener("pagehide", () => sessionStorage.setItem("scroll", scrollY));
 if (place) setTimeout(() => scrollTo(0, place), 1500);
 
-// Computer screens only: phones keep the layout they have
-document.head.insertAdjacentHTML("beforeend", `<style>@media(min-width:900px){
-body{max-width:100rem;padding:1rem 2rem}
-.layout{grid-template-columns:minmax(0,1fr) 20rem;gap:1.5rem}
-.layout>div:first-child{display:grid;grid-template-columns:1fr 1fr;gap:0 .8rem;align-items:start}
-.layout>div:first-child>#search,.layout>div:first-child>#tabs,.layout>div:first-child>#buybacks,.layout>div:first-child>details[open]{grid-column:1/-1}
-.layout>div:first-child>#search{order:-3}.layout>div:first-child>#tabs{order:-2;margin-top:0}
-.layout>div:first-child>details:not(#buybacks){order:-1}
-.layout>div:last-child{position:sticky;top:1rem;max-height:calc(100vh - 2rem);overflow-y:auto}
-.layout>div:last-child .panel{padding:.6rem .8rem;margin-bottom:.5rem}
-#add,#addStock{display:grid;grid-template-columns:1fr 1fr;gap:0 1rem;align-items:end}
-#add>div,#add>fieldset,#add>p,#add>button,#addStock>button{grid-column:1/-1}}</style>`);
