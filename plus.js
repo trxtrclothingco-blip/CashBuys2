@@ -1,6 +1,6 @@
 import { getApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getFirestore, collection, doc, getDoc, setDoc, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getFirestore, collection, doc, getDoc, getDocs, query, where, setDoc, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const auth = getAuth(getApp()), db = getFirestore(getApp());
 const $ = id => document.getElementById(id);
@@ -100,7 +100,24 @@ const open = html => {
 const actions = {
   async photo(r) {
     const x = (await getDoc(doc(db, "extras", r.id))).data?.();
-    open(`<h3>Photo and condition</h3><p>${esc(x?.condition || "Nothing recorded")}<br>${esc(x?.note)}</p>${x?.photo ? `<img src="${esc(x.photo)}" alt="Item" style="width:100%">` : ""}`);
+    // Photos added later are saved as their own records, so earlier ones are never replaced
+    const later = (await getDocs(query(collection(db, "extras"), where("of", "==", r.id)))).docs.map(d => d.data())
+      .sort((a, b) => (a.at?.seconds || 0) - (b.at?.seconds || 0));
+    const images = [x?.photo, ...later.map(p => p.photo)].filter(Boolean);
+    open(`<h3>Photo and condition, ${esc(r.no ? "CB#" + r.no : r.id.slice(0, 6))}</h3><p>${esc(r.item)}</p>
+      <p>${esc(x?.condition || "No condition recorded")}<br>${esc(x?.note)}</p>
+      ${images.map(src => `<img src="${esc(src)}" alt="Item" style="width:100%;margin-bottom:.5rem;border-radius:8px">`).join("") || "<p>No photos yet.</p>"}
+      <label>Add photo (camera or library) <input type="file" data-add accept="image/*"></label>`);
+    box.querySelector("[data-add]").onchange = async e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      e.target.disabled = true;
+      try {
+        await setDoc(doc(db, "extras", `${r.id}_${Date.now()}`), { of: r.id, photo: await shrink(file), by: auth.currentUser.email, at: serverTimestamp() });
+        box.close();
+        await actions.photo(r);
+      } catch (err) { e.target.disabled = false; alert("Photo not saved: " + (err.code || err.message)); }
+    };
   },
   async sign(r, k, done) {
     const item = doc(db, "signatures", r.id);
