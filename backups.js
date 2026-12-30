@@ -132,3 +132,33 @@ const place = Number(sessionStorage.getItem("scroll") || 0);
 addEventListener("pagehide", () => sessionStorage.setItem("scroll", scrollY));
 if (place) setTimeout(() => scrollTo(0, place), 1500);
 
+
+// Phones only: records start folded, showing customer, item and due date
+document.head.insertAdjacentHTML("beforeend", `<style>.more{display:none}
+@media(max-width:899px){.more{display:block;width:100%}
+li.fold:not(.open)>:not(p:nth-of-type(1)):not(p:nth-of-type(2)):not(:has(.status)):not(.more){display:none!important}}</style>`);
+const cards = document.getElementById("list"), unfolded = new Set();
+function fold() {
+  for (const li of cards.children) {
+    const paras = li.querySelectorAll(":scope > p");
+    if (li.querySelector(".more") || li.querySelector("[data-new]") || paras.length < 2) continue;
+    const key = li.dataset.id || paras[0].textContent + paras[1].textContent;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "more";
+    const set = open => {
+      li.classList.toggle("open", open);
+      button.textContent = open ? "Hide details ▴" : "Show details ▾";
+    };
+    button.onclick = () => {
+      const open = !unfolded.has(key);
+      open ? unfolded.add(key) : unfolded.delete(key);
+      set(open);
+    };
+    li.classList.add("fold");
+    set(unfolded.has(key));
+    (li.querySelector(".status")?.closest("p") || paras[1]).after(button);
+  }
+}
+new MutationObserver(fold).observe(cards, { childList: true });
+fold();
